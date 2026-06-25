@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>流量明细 — 电商分析平台</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        :root { --sidebar-w:240px; --bg:#0d1117; --surface:#161b22; --border:#30363d; --muted:#8b949e; --text:#c9d1d9; --head:#f0f6fc; }
+        body { background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif; min-height:100vh; }
+        .sidebar { position:fixed; top:0; left:0; bottom:0; width:var(--sidebar-w); background:var(--surface); border-right:1px solid var(--border); display:flex; flex-direction:column; z-index:200; }
+        .sidebar .brand { padding:20px 22px; font-size:18px; font-weight:700; color:var(--head); border-bottom:1px solid var(--border); display:flex; align-items:center; gap:10px; }
+        .sidebar .brand .dot { width:10px; height:10px; border-radius:50%; background:#3fb950; box-shadow:0 0 10px #3fb950; }
+        .sidebar .user-info { padding:14px 22px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:10px; font-size:13px; color:var(--muted); }
+        .sidebar .user-info .avatar { width:34px; height:34px; border-radius:50%; background:linear-gradient(135deg,#3fb950,#238636); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; font-size:14px; }
+        .sidebar nav { flex:1; padding:12px 0; overflow-y:auto; }
+        .sidebar nav a { display:flex; align-items:center; gap:10px; padding:10px 22px; color:var(--muted); text-decoration:none; font-size:14px; transition:all .15s; }
+        .sidebar nav a:hover { color:var(--text); background:rgba(255,255,255,.03); }
+        .sidebar nav a.active { color:#3fb950; background:rgba(63,185,80,.08); border-right:3px solid #3fb950; }
+        .sidebar nav a i { font-size:18px; width:22px; text-align:center; }
+        .sidebar .logout-btn { margin:12px 16px; padding:8px; color:var(--muted); text-decoration:none; text-align:center; border:1px solid var(--border); border-radius:8px; font-size:13px; transition:all .15s; }
+        .sidebar .logout-btn:hover { color:#f85149; border-color:#f85149; }
+        .main { margin-left:var(--sidebar-w); min-height:100vh; }
+        .topbar { background:var(--surface); border-bottom:1px solid var(--border); padding:0 28px; height:56px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:100; }
+        .topbar h5 { color:var(--head); font-weight:600; margin:0; font-size:16px; }
+        .content { padding:24px 28px; }
+        .stat-row { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:20px; }
+        .stat-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:18px 22px; }
+        .stat-card .lbl { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; }
+        .stat-card .val { font-size:28px; font-weight:700; color:var(--head); }
+        .stat-card .sub { font-size:11px; color:var(--muted); }
+        .chart-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:20px; }
+        .chart-row .panel.wide { grid-column: 1 / -1; }
+        .panel { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px 20px; }
+        .panel h6 { color:var(--head); font-weight:600; margin-bottom:4px; font-size:14px; }
+        .ch { width:100%; height:400px; }
+        .ch-lg { width:100%; height:500px; }
+        .table-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:20px 22px; }
+        .bar-cell { display:flex; align-items:center; gap:10px; }
+        .bar-inner { height:5px; border-radius:3px; background:#58a6ff; transition:width .3s; }
+        @media(max-width:992px){ .sidebar{transform:translateX(-100%)}.main{margin-left:0}.stat-row{grid-template-columns:1fr 1fr}.chart-row{grid-template-columns:1fr} }
+    </style>
+</head>
+<body>
+
+<aside class="sidebar" id="sidebar">
+    <div class="brand"><span class="dot"></span>电商分析平台</div>
+    <div class="user-info"><div class="avatar" id="av">A</div><span id="userGreet">用户</span></div>
+    <nav>
+        <a href="index.html"><i class="bi bi-speedometer2"></i> 数据概览</a>
+        <a href="orders.html"><i class="bi bi-receipt"></i> 订单管理</a>
+        <a href="products.html"><i class="bi bi-box-seam"></i> 商品分析</a>
+        <a href="users.html"><i class="bi bi-people"></i> 用户画像</a>
+        <a href="traffic.html" class="active"><i class="bi bi-graph-up"></i> 流量明细</a>
+    </nav>
+    <a href="login.html" class="logout-btn" onclick="Auth.clear()"><i class="bi bi-box-arrow-left me-1"></i>退出登录</a>
+</aside>
+
+<div class="main">
+    <div class="topbar"><h5>📈 流量明细</h5><span class="text-secondary small" id="clock"></span></div>
+    <div class="content">
+        <div class="stat-row">
+            <div class="stat-card"><div class="lbl">总 PV</div><div class="val" id="s1">-</div><div class="sub" id="s1sub"></div></div>
+            <div class="stat-card"><div class="lbl">总 UV</div><div class="val" id="s2">-</div><div class="sub" id="s2sub"></div></div>
+            <div class="stat-card"><div class="lbl">品类数</div><div class="val" id="s3">-</div></div>
+            <div class="stat-card"><div class="lbl">PV/UV 比值</div><div class="val" id="s4">-</div><div class="sub">访问深度</div></div>
+        </div>
+
+        <div class="chart-row">
+            <div class="panel wide"><h6>各品类 PV / UV 对比</h6><div id="cBar" class="ch-lg"></div></div>
+        </div>
+        <div class="chart-row">
+            <div class="panel wide"><h6>PV 品类占比</h6><div id="cPie" class="ch-lg"></div></div>
+        </div>
+
+        <div class="table-card">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="mb-0">流量明细表</h6>
+                <select class="form-select form-select-sm w-auto" id="sort" style="background:#0d1117;border-color:#30363d;color:#c9d1d9;">
+                    <option value="pv">按 PV ↓</option>
+                    <option value="uv">按 UV ↓</option>
+                    <option value="cat">按品类 ID</option>
+                </select>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-dark table-hover align-middle" style="--bs-table-bg:#161b22;">
+                    <thead><tr><th>品类 ID</th><th>统计日期</th><th>PV</th><th>UV</th><th>PV 占比</th><th>UV 占比</th></tr></thead>
+                    <tbody id="tb"><tr><td colspan="6" class="text-center py-4 text-secondary">加载中…</td></tr></tbody>
+                </table>
+            </div>
+            <div class="d-flex justify-content-center gap-1" id="pg"></div>
+        </div>
+    </div>
+</div>
+
+<script src="common.js?v=2"></script>
+<script>
+(function(){
+if(!requireAuth())return;
+const $=id=>document.getElementById(id),BG='#161b22',TX='#c9d1d9',MT='#8b949e',BD='#30363d';
+setInterval(()=>{$('clock').textContent=new Date().toLocaleString('zh-CN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});},1000);
+$('av').textContent=(Auth.greet()||'A')[0];$('userGreet').textContent=Auth.greet()||'用户';
+
+const PS=8; let all=[],cp=1,tpv=0,tuv=0;
+
+async function init(){
+    try{all=await api.get('/api/chart/pvuv');}catch(e){
+        all=[{statDate:'2026-06-22',categoryId:'手机数码',pv:48520,uv:12450},{statDate:'2026-06-22',categoryId:'电脑办公',pv:32100,uv:8980},{statDate:'2026-06-22',categoryId:'家用电器',pv:28900,uv:7650},{statDate:'2026-06-22',categoryId:'服饰鞋包',pv:56200,uv:15320},{statDate:'2026-06-22',categoryId:'美妆个护',pv:41200,uv:11200},{statDate:'2026-06-22',categoryId:'食品生鲜',pv:35800,uv:9870},{statDate:'2026-06-22',categoryId:'母婴用品',pv:22300,uv:6340},{statDate:'2026-06-22',categoryId:'运动户外',pv:19800,uv:5420}];
+    }
+    if(!all.length){$('tb').innerHTML='<tr><td colspan="6" class="text-center py-4 text-secondary">暂无数据</td></tr>';return}
+    tpv=all.reduce((s,d)=>s+(d.pv||0),0);tuv=all.reduce((s,d)=>s+(d.uv||0),0);
+    renderStats();renderCharts();go(1);
+    $('sort').addEventListener('change',()=>go(1));
+}
+
+function renderStats(){
+    $('s1').textContent=tpv.toLocaleString();$('s2').textContent=tuv.toLocaleString();
+    const cats=[...new Set(all.map(d=>d.categoryId))];$('s3').textContent=cats.length;
+    $('s4').textContent=tuv>0?(tpv/tuv).toFixed(2):'-';
+    const dates=[...new Set(all.map(d=>d.statDate))],days=dates.length||1;
+    $('s1sub').textContent='日均 '+Math.round(tpv/days).toLocaleString();
+    $('s2sub').textContent='日均 '+Math.round(tuv/days).toLocaleString();
+}
+
+function renderCharts(){
+    const o=(id,opt)=>{const i=echarts.init($(id));i.setOption(opt);return i};
+    // 按品类聚合 PV/UV
+    const cm={};all.forEach(d=>{const c=d.categoryId||'?';cm[c]||={pv:0,uv:0};cm[c].pv+=d.pv||0;cm[c].uv+=d.uv||0});
+    const cks=Object.keys(cm).sort((a,b)=>cm[b].pv-cm[a].pv);
+    // 横向柱状图
+    o('cBar',{
+        tooltip:{trigger:'axis',backgroundColor:BG,borderColor:BD,textStyle:{color:TX}},
+        legend:{data:['PV','UV'],textStyle:{color:MT},top:0},
+        grid:{left:110,right:60,top:36,bottom:20},
+        xAxis:{type:'value',axisLabel:{color:MT,fontSize:10},splitLine:{lineStyle:{color:'#21262d',type:'dashed'}}},
+        yAxis:{type:'category',data:cks,axisLabel:{color:TX,fontSize:12},axisLine:{show:false},axisTick:{show:false}},
+        series:[
+            {name:'PV',type:'bar',data:cks.map(k=>cm[k].pv),itemStyle:{color:'#58a6ff',borderRadius:[0,4,4,0]},barWidth:'35%',barGap:'15%'},
+            {name:'UV',type:'bar',data:cks.map(k=>cm[k].uv),itemStyle:{color:'#d29922',borderRadius:[0,4,4,0]},barWidth:'35%'}
+        ]
+    });
+    // PV 占比饼图 — 独占整行，饼图不用缩小
+    o('cPie',{
+        tooltip:{trigger:'item',backgroundColor:BG,borderColor:BD,textStyle:{color:TX},formatter:'{b}<br/>PV: {c} ({d}%)'},
+        series:[{type:'pie',radius:['35%','58%'],center:['50%','50%'],avoidLabelOverlap:true,itemStyle:{borderColor:BG,borderWidth:2},
+            label:{show:true,position:'outside',color:TX,fontSize:13,formatter:'{b}  {d}%',distanceToLabelLine:10},
+            labelLine:{show:true,length:35,length2:50,lineStyle:{color:'#475569',width:1.5}},
+            emphasis:{label:{fontSize:16,fontWeight:'bold'}},data:cks.map(k=>({name:k,value:cm[k].pv}))}]
+    });
+}
+
+function loadTable(d){
+    const sort=$('sort').value;
+    const cm={};d.forEach(x=>{const c=x.categoryId||'?';cm[c]||={cat:c,pv:0,uv:0,date:x.statDate||'-'};cm[c].pv+=x.pv||0;cm[c].uv+=x.uv||0});
+    let list=Object.values(cm);
+    if(sort==='pv')list.sort((a,b)=>b.pv-a.pv);else if(sort==='uv')list.sort((a,b)=>b.uv-a.uv);else list.sort((a,b)=>(a.cat||'').localeCompare(b.cat||''));
+    const tp=Math.ceil(list.length/PS)||1,start=(cp-1)*PS,pgd=list.slice(start,start+PS);
+    renderTable('tb',pgd,x=>{const pp=tpv>0?(x.pv/tpv*100).toFixed(1):'0',up=tuv>0?(x.uv/tuv*100).toFixed(1):'0',bw=tpv>0?Math.max(3,x.pv/tpv*180):3;return'<tr><td><b>'+x.cat+'</b></td><td>'+x.date+'</td><td><div class="bar-cell"><span>'+x.pv.toLocaleString()+'</span><div class="bar-inner" style="width:'+bw+'px"></div></div></td><td>'+x.uv.toLocaleString()+'</td><td>'+pp+'%</td><td>'+up+'%</td></tr>'});
+    renderPagination('pg',{page:cp,totalPages:tp,total:list.length},p=>go(p));
+}
+function go(p){cp=p;loadTable(all)}
+window.addEventListener('resize',()=>{['cBar','cPie'].forEach(id=>{const d=$(id);if(d){const i=echarts.getInstanceByDom(d);if(i)i.resize()}})});
+init();
+})();
+</script>
+</body>
+</html>
